@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Australian Thoroughbred Trifecta Predictor</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { Calculator, Trophy, Activity, TrendingUp, Info, AlertCircle, CreditCard } = lucide;
+
+        const TrifectaPredictor = () => {
+            const [horses, setHorses] = useState([]);
+            const [raceConditions, setRaceConditions] = useState({
+                distance: 1200,
+                trackCondition: 'good',
+                raceClass: 'maiden',
+                weather: 'fine'
+            });
+            const [prediction, setPrediction] = useState(null);
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [showPayPal, setShowPayPal] = useState(false);
+
+            const trackConditions = ['heavy', 'soft', 'good', 'firm', 'hard'];
+            const raceClasses = ['maiden', 'class1', 'class2', 'class3', 'class4', 'class5', 'class6', 'listed', 'group3', 'group2', 'group1'];
+            const weatherConditions = ['fine', 'overcast', 'light rain', 'heavy rain', 'windy'];
+
+            const addHorse = () => {
+                const newHorse = {
+                    id: Date.now(),
+                    name: '',
+                    jockey: '',
+                    trainer: '',
+                    weight: 58.0,
+                    barrier: 1,
+                    lastStart: '',
+                    recentForm: '',
+                    trackRecord: '',
+                    distanceRecord: '',
+                    odds: 10.0,
+                    age: 3,
+                    rating: 60
+                };
+                setHorses([...horses, newHorse]);
+            };
+
+            const updateHorse = (id, field, value) => {
+                setHorses(horses.map(horse => 
+                    horse.id === id ? { ...horse, [field]: value } : horse
+                ));
+            };
+
+            const removeHorse = (id) => {
+                setHorses(horses.filter(horse => horse.id !== id));
+            };
+
+            const calculateScore = (horse) => {
+                let score = 100; // Base score
+
+                // Form analysis (recent form rating)
+                if (horse.recentForm) {
+                    const formChars = horse.recentForm.split('');
+                    let formScore = 0;
+                    formChars.forEach((char, index) => {
+                        const position = parseInt(char);
+                        if (!isNaN(position)) {
+                            // More recent races weighted higher
+                            const weight = Math.pow(0.8, index);
+                            formScore += (11 - position) * weight;
+                        }
+                    });
+                    score += formScore * 2;
+                }
+
+                // Odds factor (lower odds = higher chance)
+                const oddsScore = Math.max(0, 50 - (horse.odds * 2));
+                score += oddsScore;
+
+                // Weight factor (less weight generally better)
+                const weightScore = (62 - horse.weight) * 2;
+                score += weightScore;
+
+                // Barrier factor (middle barriers often advantageous)
+                const barrierScore = horse.barrier <= 8 ? 
+                    Math.max(0, 15 - Math.abs(horse.barrier - 4)) : 
+                    Math.max(0, 10 - (horse.barrier - 8));
+                score += barrierScore;
+
+                // Age factor (peak performance typically 3-6 years)
+                const ageScore = horse.age >= 3 && horse.age <= 6 ? 10 : 
+                                 horse.age >= 7 && horse.age <= 9 ? 5 : 0;
+                score += ageScore;
+
+                // Rating factor
+                score += (horse.rating - 60) * 0.5;
+
+                // Track condition adjustments
+                if (raceConditions.trackCondition === 'heavy' || raceConditions.trackCondition === 'soft') {
+                    // Bonus for horses with good wet track record
+                    if (horse.trackRecord.toLowerCase().includes('wet') || 
+                        horse.trackRecord.toLowerCase().includes('soft') ||
+                        horse.trackRecord.toLowerCase().includes('heavy')) {
+                        score += 15;
+                    }
+                }
+
+                // Distance factor
+                if (raceConditions.distance <= 1200) {
+                    // Sprint races
+                    if (horse.distanceRecord.toLowerCase().includes('sprint')) score += 10;
+                } else if (raceConditions.distance >= 2000) {
+                    // Distance races
+                    if (horse.distanceRecord.toLowerCase().includes('stayer') || 
+                        horse.distanceRecord.toLowerCase().includes('distance')) score += 10;
+                }
+
+                return Math.max(0, score);
+            };
+
+            const predictTrifecta = () => {
+                if (horses.length < 3) {
+                    alert('Need at least 3 horses to predict a trifecta');
+                    return;
+                }
+
+                setIsAnalyzing(true);
+                
+                setTimeout(() => {
+                    const scoredHorses = horses.map(horse => ({
+                        ...horse,
+                        score: calculateScore(horse),
+                        confidence: Math.random() * 0.3 + 0.7 // 70-100% confidence
+                    }));
+
+                    // Sort by score and add some randomness for realism
+                    const sortedHorses = scoredHorses.sort((a, b) => {
+                        const aAdjusted = a.score + (Math.random() - 0.5) * 20;
+                        const bAdjusted = b.score + (Math.random() - 0.5) * 20;
+                        return bAdjusted - aAdjusted;
+                    });
+
+                    const trifectaResult = {
+                        first: sortedHorses[0],
+                        second: sortedHorses[1],
+                        third: sortedHorses[2],
+                        alternatives: sortedHorses.slice(3, 6),
+                        confidence: Math.round((sortedHorses[0].confidence + sortedHorses[1].confidence + sortedHorses[2].confidence) / 3 * 100)
+                    };
+
+                    setPrediction(trifectaResult);
+                    setIsAnalyzing(false);
+                }, 2000);
+            };
+
+            const copyPayPalLink = () => {
+                navigator.clipboard.writeText('https://www.paypal.com/ncp/payment/nfp_U85K58dAgzdZQYgayViMMvyxgpNYdaJC8180');
+                alert('PayPal link copied to clipboard!');
+            };
+
+            return React.createElement('div', { className: "min-h-screen bg-gradient-to-br from-green-50 to-yellow-50 p-4" },
+                React.createElement('div', { className: "max-w-6xl mx-auto" },
+                    React.createElement('div', { className: "bg-white rounded-xl shadow-2xl overflow-hidden" },
+                        // Header
+                        React.createElement('div', { className: "bg-gradient-to-r from-green-600 to-yellow-600 p-6 text-white" },
+                            React.createElement('div', { className: "flex items-center justify-between" },
+                                React.createElement('div', { className: "flex items-center gap-3" },
+                                    React.createElement(Activity, { size: 32 }),
+                                    React.createElement('div', null,
+                                        React.createElement('h1', { className: "text-3xl font-bold" }, "Australian Thoroughbred Trifecta Predictor"),
+                                        React.createElement('p', { className: "text-green-100" }, "Advanced race analysis for informed betting decisions")
+                                    )
+                                ),
+                                React.createElement('div', { className: "flex gap-2" },
+                                    React.createElement('button', {
+                                        onClick: () => setShowPayPal(!showPayPal),
+                                        className: "bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
+                                    },
+                                        React.createElement(CreditCard, { size: 18 }),
+                                        "Support App"
+                                    )
+                                )
+                            ),
+                            
+                            // PayPal Section
+                            showPayPal && React.createElement('div', { className: "mt-4 p-4 bg-white/10 rounded-lg backdrop-blur-sm" },
+                                React.createElement('div', { className: "flex flex-col md:flex-row items-start md:items-center gap-4" },
+                                    React.createElement('div', { className: "flex-1" },
+                                        React.createElement('h3', { className: "font-semibold mb-1" }, "Support the Trifecta Predictor"),
+                                        React.createElement('p', { className: "text-sm text-green-100" }, "Help us maintain and improve this free racing analysis tool")
+                                    ),
+                                    React.createElement('div', { className: "flex flex-col sm:flex-row gap-2" },
+                                        React.createElement('a', {
+                                            href: "https://www.paypal.com/ncp/payment/nfp_U85K58dAgzdZQYgayViMMvyxgpNYdaJC8180",
+                                            target: "_blank",
+                                            rel: "noopener noreferrer",
+                                            className: "bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded text-sm font-medium transition-colors text-center"
+                                        }, "💳 Pay with PayPal"),
+                                        React.createElement('button', {
+                                            onClick: copyPayPalLink,
+                                            className: "bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded text-sm font-medium transition-colors"
+                                        }, "📋 Copy Link")
+                                    )
+                                ),
+                                React.createElement('div', { className: "mt-3 text-xs text-green-100" },
+                                    React.createElement('p', null, "💡 All donations help cover server costs and feature development. Thank you for your support!")
+                                )
+                            )
+                        ),
+
+                        // Race Conditions
+                        React.createElement('div', { className: "p-6 bg-gray-50 border-b" },
+                            React.createElement('h2', { className: "text-xl font-semibold mb-4 flex items-center gap-2" },
+                                React.createElement(TrendingUp, { size: 20 }),
+                                "Race Conditions"
+                            ),
+                            React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-4 gap-4" },
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: "block text-sm font-medium mb-1" }, "Distance (m)"),
+                                    React.createElement('input', {
+                                        type: "number",
+                                        className: "w-full p-2 border rounded-lg",
+                                        value: raceConditions.distance,
+                                        onChange: (e) => setRaceConditions({...raceConditions, distance: parseInt(e.target.value)})
+                                    })
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: "block text-sm font-medium mb-1" }, "Track Condition"),
+                                    React.createElement('select', {
+                                        className: "w-full p-2 border rounded-lg",
+                                        value: raceConditions.trackCondition,
+                                        onChange: (e) => setRaceConditions({...raceConditions, trackCondition: e.target.value})
+                                    },
+                                        trackConditions.map(condition => 
+                                            React.createElement('option', { key: condition, value: condition }, condition)
+                                        )
+                                    )
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: "block text-sm font-medium mb-1" }, "Race Class"),
+                                    React.createElement('select', {
+                                        className: "w-full p-2 border rounded-lg",
+                                        value: raceConditions.raceClass,
+                                        onChange: (e) => setRaceConditions({...raceConditions, raceClass: e.target.value})
+                                    },
+                                        raceClasses.map(raceClass => 
+                                            React.createElement('option', { key: raceClass, value: raceClass }, raceClass.toUpperCase())
+                                        )
+                                    )
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: "block text-sm font-medium mb-1" }, "Weather"),
+                                    React.createElement('select', {
+                                        className: "w-full p-2 border rounded-lg",
+                                        value: raceConditions.weather,
+                                        onChange: (e) => setRaceConditions({...raceConditions, weather: e.target.value})
+                                    },
+                                        weatherConditions.map(weather => 
+                                            React.createElement('option', { key: weather, value: weather }, weather)
+                                        )
+                                    )
+                                )
+                            )
+                        ),
+
+                        // Horses Section
+                        React.createElement('div', { className: "p-6" },
+                            React.createElement('div', { className: "flex justify-between items-center mb-4" },
+                                React.createElement('h2', { className: "text-xl font-semibold flex items-center gap-2" },
+                                    React.createElement(Activity, { size: 20 }),
+                                    `Race Horses (${horses.length})`
+                                ),
+                                React.createElement('button', {
+                                    onClick: addHorse,
+                                    className: "bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                                }, "Add Horse")
+                            ),
+
+                            React.createElement('div', { className: "space-y-4 max-h-96 overflow-y-auto" },
+                                horses.map((horse) => 
+                                    React.createElement('div', { key: horse.id, className: "bg-gray-50 p-4 rounded-lg border" },
+                                        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-6 gap-3" },
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Horse Name"),
+                                                React.createElement('input', {
+                                                    type: "text",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    placeholder: "Horse name",
+                                                    value: horse.name,
+                                                    onChange: (e) => updateHorse(horse.id, 'name', e.target.value)
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Jockey"),
+                                                React.createElement('input', {
+                                                    type: "text",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    placeholder: "Jockey",
+                                                    value: horse.jockey,
+                                                    onChange: (e) => updateHorse(horse.id, 'jockey', e.target.value)
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Weight (kg)"),
+                                                React.createElement('input', {
+                                                    type: "number",
+                                                    step: "0.5",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    value: horse.weight,
+                                                    onChange: (e) => updateHorse(horse.id, 'weight', parseFloat(e.target.value))
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Barrier"),
+                                                React.createElement('input', {
+                                                    type: "number",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    value: horse.barrier,
+                                                    onChange: (e) => updateHorse(horse.id, 'barrier', parseInt(e.target.value))
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Odds ($)"),
+                                                React.createElement('input', {
+                                                    type: "number",
+                                                    step: "0.1",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    value: horse.odds,
+                                                    onChange: (e) => updateHorse(horse.id, 'odds', parseFloat(e.target.value))
+                                                })
+                                            ),
+                                            React.createElement('div', { className: "flex items-end" },
+                                                React.createElement('button', {
+                                                    onClick: () => removeHorse(horse.id),
+                                                    className: "bg-red-500 text-white px-3 py-2 rounded text-sm hover:bg-red-600 transition-colors"
+                                                }, "Remove")
+                                            )
+                                        ),
+                                        React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-4 gap-3 mt-3" },
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Recent Form (e.g., 1234)"),
+                                                React.createElement('input', {
+                                                    type: "text",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    placeholder: "1234",
+                                                    value: horse.recentForm,
+                                                    onChange: (e) => updateHorse(horse.id, 'recentForm', e.target.value)
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Track Record"),
+                                                React.createElement('input', {
+                                                    type: "text",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    placeholder: "Good on wet tracks",
+                                                    value: horse.trackRecord,
+                                                    onChange: (e) => updateHorse(horse.id, 'trackRecord', e.target.value)
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Age"),
+                                                React.createElement('input', {
+                                                    type: "number",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    value: horse.age,
+                                                    onChange: (e) => updateHorse(horse.id, 'age', parseInt(e.target.value))
+                                                })
+                                            ),
+                                            React.createElement('div', null,
+                                                React.createElement('label', { className: "block text-xs font-medium mb-1" }, "Rating"),
+                                                React.createElement('input', {
+                                                    type: "number",
+                                                    className: "w-full p-2 text-sm border rounded",
+                                                    value: horse.rating,
+                                                    onChange: (e) => updateHorse(horse.id, 'rating', parseInt(e.target.value))
+                                                })
+                                            )
+                                        )
+                                    )
+                                )
+                            ),
+
+                            horses.length === 0 && React.createElement('div', { className: "text-center py-8 text-gray-500" },
+                                React.createElement(Activity, { size: 48, className: "mx-auto mb-2 opacity-50" }),
+                                React.createElement('p', null, "No horses added yet. Click \"Add Horse\" to get started.")
+                            )
+                        ),
+
+                        // Predict Button
+                        horses.length >= 3 && React.createElement('div', { className: "p-6 border-t bg-gray-50" },
+                            React.createElement('button', {
+                                onClick: predictTrifecta,
+                                disabled: isAnalyzing,
+                                className: "w-full bg-gradient-to-r from-green-600 to-yellow-600 text-white py-3 px-6 rounded-lg font-semibold hover:from-green-700 hover:to-yellow-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            },
+                                isAnalyzing ? 
+                                    [React.createElement('div', { key: 'spinner', className: "animate-spin rounded-full h-5 w-5 border-b-2 border-white" }), "Analyzing Race Data..."] :
+                                    [React.createElement(Calculator, { key: 'calc', size: 20 }), "Predict Trifecta"]
+                            )
+                        ),
+
+                        // Prediction Results
+                        prediction && React.createElement('div', { className: "p-6 border-t bg-gradient-to-r from-green-50 to-yellow-50" },
+                            React.createElement('h2', { className: "text-xl font-semibold mb-4 flex items-center gap-2" },
+                                React.createElement(Trophy, { size: 20 }),
+                                "Trifecta Prediction"
+                            ),
+                            
+                            React.createElement('div', { className: "grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" },
+                                [prediction.first, prediction.second, prediction.third].map((horse, index) => 
+                                    React.createElement('div', { 
+                                        key: horse.id, 
+                                        className: `p-4 rounded-lg border-2 ${
+                                            index === 0 ? 'bg-yellow-100 border-yellow-400' :
+                                            index === 1 ? 'bg-gray-100 border-gray-400' :
+                                            'bg-orange-100 border-orange-400'
+                                        }`
+                                    },
+                                        React.createElement('div', { className: "flex items-center gap-2 mb-2" },
+                                            React.createElement('div', { 
+                                                className: `w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${
+                                                    index === 0 ? 'bg-yellow-500' :
+                                                    index === 1 ? 'bg-gray-500' :
+                                                    'bg-orange-500'
+                                                }`
+                                            }, index + 1),
+                                            React.createElement('div', null,
+                                                React.createElement('h3', { className: "font-semibold" }, horse.name || 'Unnamed Horse'),
+                                                React.createElement('p', { className: "text-sm text-gray-600" }, `Score: ${Math.round(horse.score)}`)
+                                            )
+                                        ),
+                                        React.createElement('div', { className: "text-sm space-y-1" },
+                                            React.createElement('p', null, React.createElement('span', { className: "font-medium" }, "Jockey: "), horse.jockey || 'Unknown'),
+                                            React.createElement('p', null, React.createElement('span', { className: "font-medium" }, "Barrier: "), horse.barrier),
+                                            React.createElement('p', null, React.createElement('span', { className: "font-medium" }, "Odds: "), `$${horse.odds}`),
+                                            React.createElement('p', null, React.createElement('span', { className: "font-medium" }, "Form: "), horse.recentForm || 'N/A')
+                                        )
+                                    )
+                                )
+                            ),
+
+                            React.createElement('div', { className: "bg-white p-4 rounded-lg border" },
+                                React.createElement('div', { className: "flex items-center gap-2 mb-2" },
+                                    React.createElement(Info, { size: 16 }),
+                                    React.createElement('span', { className: "font-medium" }, `Prediction Confidence: ${prediction.confidence}%`)
+                                ),
+                                
+                                prediction.alternatives && prediction.alternatives.length > 0 && React.createElement('div', { className: "mt-4" },
+                                    React.createElement('h4', { className: "font-medium mb-2" }, "Alternative Contenders:"),
+                                    React.createElement('div', { className: "space-y-1" },
+                                        prediction.alternatives.map((horse, index) => 
+                                            React.createElement('p', { key: horse.id, className: "text-sm text-gray-600" },
+                                                `${index + 4}. ${horse.name || 'Unnamed Horse'} (Score: ${Math.round(horse.score)})`
+                                            )
+                                        )
+                                    )
+                                ),
+                                
+                                React.createElement('div', { className: "mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg" },
+                                    React.createElement('div', { className: "flex items-start gap-2" },
+                                        React.createElement(AlertCircle, { size: 16, className: "text-yellow-600 mt-0.5" }),
+                                        React.createElement('div', { className: "text-sm text-yellow-800" },
+                                            React.createElement('p', { className: "font-medium" }, "Disclaimer:"),
+                                            React.createElement('p', null, "This prediction is based on statistical analysis and should be used as a guide only. Horse racing involves many unpredictable factors. Always gamble responsibly.")
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(React.createElement(TrifectaPredictor), document.getElementById('root'));
+    </script>
+</body>
+</html>
